@@ -3,6 +3,10 @@
   nixpkgs.overlays = [
     (final: prev: {
       bun = final.callPackage ../../pkgs/bun-latest.nix { bun = prev.bun; };
+      # sqlx-cli 0.9.0 links SQLite but nixpkgs omits the library.
+      sqlx-cli = prev.sqlx-cli.overrideAttrs (old: {
+        buildInputs = (old.buildInputs or [ ]) ++ [ final.sqlite ];
+      });
       # Stop overriding automatically once nixpkgs has the security release.
       nodejs-security =
         if prev.lib.versionOlder prev.nodejs_24.version "24.22.1" then

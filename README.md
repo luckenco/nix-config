@@ -116,6 +116,8 @@ This updates Bun global packages to latest releases (including Pi and `cf`), npm
 
 This does not update source checkouts, Cargo-installed binaries, arbitrary downloaded executables, or independently installed GUI apps such as Zed and browsers. Those retain their own update workflows. Other Nix packages normally follow nixpkgs. Node 24 temporarily uses the official, hash-pinned Apple Silicon 24.22.1 security release, including its bundled libraries. The system Node runtime, Cloudflare CLI completion, and Twilio use this package without rebuilding unrelated tools. It automatically defers to nixpkgs once its Node 24 package reaches 24.22.1 or newer. Bun and OMP have independently updated upstream release pins.
 
+The shared package overlay adds SQLite to `sqlx-cli`'s build inputs because nixpkgs' 0.9.0 package enables SQLite without declaring its library. Remove this workaround once nixpkgs supplies the dependency.
+
 Run the full update workflow:
 
 ```sh
