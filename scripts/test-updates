@@ -39,6 +39,51 @@ PATH="$tmp/bin:$PATH" bash "$tmp/repo/scripts/update-bun"
 grep -F 'version = "999.0.0";' "$tmp/repo/pkgs/bun-latest.nix"
 grep -F 'hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";' "$tmp/repo/pkgs/bun-latest.nix"
 
+cp "$repo_root/scripts/update-antigravity" "$tmp/repo/scripts/"
+cp "$repo_root/pkgs/antigravity-cli.nix" "$tmp/repo/pkgs/"
+export TEST_AGY_SHA512
+TEST_AGY_SHA512="$(printf '%0128d' 0)"
+export TEST_AGY_HASH='sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=='
+export TEST_AGY_URL='https://storage.googleapis.com/antigravity-public/antigravity-cli/999.0.0-123/darwin-arm/cli_mac_arm64.tar.gz'
+cat >"$tmp/bin/curl" <<'SH'
+#!/bin/bash
+printf '{"version":"999.0.0","url":"%s","sha512":"%s"}\n' "${TEST_AGY_MANIFEST_URL:-$TEST_AGY_URL}" "$TEST_AGY_SHA512"
+SH
+cat >"$tmp/bin/nix" <<'SH'
+#!/bin/bash
+case "$*" in
+  "hash convert --hash-algo sha512 --to sri $TEST_AGY_SHA512")
+    printf '%s\n' "$TEST_AGY_HASH"
+    ;;
+  "store prefetch-file --hash-type sha512 --expected-hash $TEST_AGY_HASH ${TEST_AGY_MANIFEST_URL:-$TEST_AGY_URL}")
+    [[ "$TEST_AGY_PREFETCH" == ok ]]
+    ;;
+  *) exit 1 ;;
+esac
+SH
+update_antigravity() {
+  PATH="$tmp/bin:$PATH" bash "$tmp/repo/scripts/update-antigravity"
+}
+export TEST_AGY_PREFETCH=ok
+if TEST_AGY_MANIFEST_URL="${TEST_AGY_URL}.unexpected" update_antigravity; then
+  echo "Unexpected Antigravity CLI artifact URLs must fail" >&2
+  exit 1
+fi
+cmp "$repo_root/pkgs/antigravity-cli.nix" "$tmp/repo/pkgs/antigravity-cli.nix"
+export TEST_AGY_PREFETCH=fail
+if update_antigravity; then
+  echo "Antigravity CLI checksum failures must fail" >&2
+  exit 1
+fi
+cmp "$repo_root/pkgs/antigravity-cli.nix" "$tmp/repo/pkgs/antigravity-cli.nix"
+
+TEST_AGY_PREFETCH=ok update_antigravity
+grep -F 'version = "999.0.0";' "$tmp/repo/pkgs/antigravity-cli.nix"
+grep -F "url = \"$TEST_AGY_URL\";" "$tmp/repo/pkgs/antigravity-cli.nix"
+grep -F "hash = \"$TEST_AGY_HASH\";" "$tmp/repo/pkgs/antigravity-cli.nix"
+# An unchanged pin must not download the archive again.
+update_antigravity
+
 cat >"$tmp/bin/updater" <<'SH'
 #!/bin/bash
 name="${0##*/}"

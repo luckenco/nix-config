@@ -20,6 +20,9 @@
     })
   ];
 
+  # Nix manages agy upgrades; its self-updater cannot write to the store.
+  environment.variables.AGY_CLI_DISABLE_AUTO_UPDATE = "true";
+
   environment.systemPackages = with pkgs; [
     # Core utilities
     ripgrep
@@ -53,6 +56,7 @@
 
     # AI/LLM
     (pkgs.callPackage ../../pkgs/omp-latest.nix { })
+    (pkgs.callPackage ../../pkgs/antigravity-cli.nix { })
     python3Packages.huggingface-hub
 
     # Documentation

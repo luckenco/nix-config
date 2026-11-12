@@ -26,11 +26,14 @@ update-omp:
 update-bun:
     @bash scripts/update-bun
 
+update-antigravity:
+    @bash scripts/update-antigravity
+
 # Update repository pins without activating anything. Uncommitted pin updates are allowed to keep rolling.
 update:
     @changes=""; \
       if command -v jj >/dev/null 2>&1 && jj root >/dev/null 2>&1; then \
-        if ! changes="$(jj diff --summary 'all() ~ file:flake.lock ~ file:pkgs/omp-latest.nix ~ file:pkgs/bun-latest.nix')"; then \
+        if ! changes="$(jj diff --summary 'all() ~ file:flake.lock ~ file:pkgs/omp-latest.nix ~ file:pkgs/bun-latest.nix ~ file:pkgs/antigravity-cli.nix')"; then \
           echo "Could not inspect the Jujutsu working copy; refusing to update." >&2; \
           exit 1; \
         fi; \
@@ -39,7 +42,7 @@ update:
           echo "Could not inspect the Git working tree; refusing to update." >&2; \
           exit 1; \
         fi; \
-        changes="$(printf '%s\n' "$status" | grep -Ev '^.. (flake\.lock|pkgs/omp-latest\.nix|pkgs/bun-latest\.nix)$' || true)"; \
+        changes="$(printf '%s\n' "$status" | grep -Ev '^.. (flake\.lock|pkgs/omp-latest\.nix|pkgs/bun-latest\.nix|pkgs/antigravity-cli\.nix)$' || true)"; \
       else \
         echo "Not in a Jujutsu or Git repository; refusing to update." >&2; \
         exit 1; \
@@ -51,7 +54,8 @@ update:
       fi
     @bash scripts/update-omp; \
       bash scripts/update-bun; \
-      nix --accept-flake-config fmt pkgs/omp-latest.nix pkgs/bun-latest.nix; \
+      bash scripts/update-antigravity; \
+      nix --accept-flake-config fmt pkgs/omp-latest.nix pkgs/bun-latest.nix pkgs/antigravity-cli.nix; \
       nix flake update --accept-flake-config --flake .
 
 # Validate the flake and build the host without activating it.

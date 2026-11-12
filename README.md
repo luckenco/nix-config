@@ -96,15 +96,15 @@ just doctor
 
 ## Updating
 
-Update the Bun and OMP pins to their latest stable releases, and update flake inputs without activating anything:
+Update the Antigravity CLI (`agy`), Bun, and OMP pins to their latest releases, and update flake inputs without activating anything:
 
 ```sh
 just update
 ```
 
-The update allows uncommitted changes to `flake.lock`, `pkgs/bun-latest.nix`, and `pkgs/omp-latest.nix`, but refuses changes to other files. The safety check supports both Jujutsu and ordinary Git clones.
+The update allows uncommitted changes to `flake.lock`, `pkgs/antigravity-cli.nix`, `pkgs/bun-latest.nix`, and `pkgs/omp-latest.nix`, but refuses changes to other files. The safety check supports both Jujutsu and ordinary Git clones.
 
-`just update-bun` and `just update-omp` refresh individual pins. Bun uses an upstream Apple Silicon release with nixpkgs' packaging and Darwin fixups, so it can update even when nixpkgs lags. OMP uses a prebuilt Apple Silicon binary pinned by build ID and SHA-256. Normal rebuilds keep these versions until the pins are updated.
+`just update-antigravity`, `just update-bun`, and `just update-omp` refresh individual pins. Antigravity CLI uses Google's Apple Silicon release and verifies its published SHA-512 before updating the pin. Its built-in updater stays disabled. Bun uses an upstream Apple Silicon release with nixpkgs' packaging and Darwin fixups, so it can update even when nixpkgs lags. OMP uses a prebuilt Apple Silicon binary pinned by build ID and SHA-256. Normal rebuilds keep these versions until the pins are updated.
 
 Update tools managed outside Nix:
 
@@ -114,7 +114,7 @@ just update-extras
 
 This updates Bun global packages to latest releases (including Pi and `cf`), npm globals, uv tools, Rust toolchains, Prime Agent, Sentry CLI, Pi extensions, Mac App Store apps, and Homebrew packages. Missing commands are skipped. Failures are reported without preventing the other extras from being attempted; the stage exits unsuccessfully if any updater fails. Updates run from `$HOME`, never from the caller's project.
 
-This does not update source checkouts, Cargo-installed binaries, arbitrary downloaded executables, or independently installed GUI apps such as Zed and browsers. Those retain their own update workflows. Other Nix packages normally follow nixpkgs. Node 24 temporarily uses the official, hash-pinned Apple Silicon 24.22.1 security release, including its bundled libraries. The system Node runtime, Cloudflare CLI completion, and Twilio use this package without rebuilding unrelated tools. It automatically defers to nixpkgs once its Node 24 package reaches 24.22.1 or newer. Bun and OMP have independently updated upstream release pins.
+This does not update source checkouts, Cargo-installed binaries, arbitrary downloaded executables, or independently installed GUI apps such as Zed and browsers. Those retain their own update workflows. Other Nix packages normally follow nixpkgs. Node 24 temporarily uses the official, hash-pinned Apple Silicon 24.22.1 security release, including its bundled libraries. The system Node runtime, Cloudflare CLI completion, and Twilio use this package without rebuilding unrelated tools. It automatically defers to nixpkgs once its Node 24 package reaches 24.22.1 or newer.
 
 The shared package overlay adds SQLite to `sqlx-cli`'s build inputs because nixpkgs' 0.9.0 package enables SQLite without declaring its library. Remove this workaround once nixpkgs supplies the dependency.
 
