@@ -5,8 +5,8 @@
 }:
 
 let
-  version = "18.14.0";
-  buildId = "20261029-182540-31147f9";
+  version = "19.4.0";
+  buildId = "20261130-142522-b28a3d9";
 in
 stdenvNoCC.mkDerivation {
   pname = "omp-latest";
@@ -14,7 +14,7 @@ stdenvNoCC.mkDerivation {
 
   src = fetchurl {
     url = "https://build.stencil.so/d/omp/${buildId}/omp-darwin-arm64";
-    hash = "sha256-YIhDlZqzQpXVJGDdCd19VItskDwIqDxnlUwtTDb9H1o=";
+    hash = "sha256-Z7LM53S9NTxNQCpuoXEMowUGA/7uxgwqxUrUU1FL6mI=";
   };
 
   dontUnpack = true;

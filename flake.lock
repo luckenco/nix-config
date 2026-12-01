@@ -3,11 +3,11 @@
     "brew-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793365149,
-        "narHash": "sha256-qTSdSYau6DIOeFxJGYi40G9spCUoOxW1psSBIIk8Zhs=",
+        "lastModified": 1796099901,
+        "narHash": "sha256-iVnv1CU1XEBRSffDSNCv+Fo5521j3R4muLYoYB8jXCI=",
         "owner": "Homebrew",
         "repo": "brew",
-        "rev": "ad597594466e18d6bef18dffb675a336a4a62de6",
+        "rev": "53fe92738d73c29f6bd21f123ec9a56b5f8bfe0c",
         "type": "github"
       },
       "original": {
@@ -23,11 +23,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793193205,
-        "narHash": "sha256-X6xa6sGA7RnJQuZGbFMC+K+KToWAlBDCCjJXfTwEPsw=",
+        "lastModified": 1796066311,
+        "narHash": "sha256-eJpMNE/0ncEv/deNrr8wxhF4E/LZqHeDFDOkumUoR8c=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "095fef2f265c3c0da4fe315efba8f8a04495ab34",
+        "rev": "84b10ba48b25ae0e8a87867684e5f025f550db58",
         "type": "github"
       },
       "original": {
@@ -40,11 +40,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1793370659,
-        "narHash": "sha256-sJQ9wl6fnWLLBDVyPdf3l4EHBHsAtOYOAcxmUMaxfXQ=",
+        "lastModified": 1796102679,
+        "narHash": "sha256-bEvpjvWxmQkwXaIkyG7ReIPaGHSDmwiBQub4bD8Fhiw=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "b94a5909236ae4f9687f608db8f9fec50a35cb50",
+        "rev": "6927ebcce48c17407b9075f990d9755983cf714d",
         "type": "github"
       },
       "original": {
@@ -56,11 +56,11 @@
     "homebrew-core": {
       "flake": false,
       "locked": {
-        "lastModified": 1793371591,
-        "narHash": "sha256-JVTuKXGu01tGpJ+7c+Ti1wGPMP3M1K4x6TvcOA3CMjU=",
+        "lastModified": 1796108452,
+        "narHash": "sha256-s+Yjo/fgOF8brDoQbYOuAfq+wGOBIyynkM68rKzES58=",
         "owner": "homebrew",
         "repo": "homebrew-core",
-        "rev": "a5d69c12ebc427591c3720b07ff013ab937a2949",
+        "rev": "da6911161e8ce81d93b8bcde7c86f7260d6b73a3",
         "type": "github"
       },
       "original": {
@@ -76,11 +76,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1792737899,
-        "narHash": "sha256-P0/GhewcEQmAbzq3QunNWY2jLJaYH9F6c/5dEM/jQ4M=",
+        "lastModified": 1796097184,
+        "narHash": "sha256-ODt8fCTzG7Ijfja5S9j9Ea9Gle0XJrbeVRwuCG58ut8=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "bb0b90dbd54e207100de72b5dcbe3188c98a4b69",
+        "rev": "1722c669c27ac41528d73e4933f4bbede026f34b",
         "type": "github"
       },
       "original": {
@@ -97,11 +97,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1789928041,
-        "narHash": "sha256-iV37ieTcE4ZLOYEe0VznW6dWMBe4lEL8AbK1vblyZGM=",
+        "lastModified": 1795755327,
+        "narHash": "sha256-qpfNQ5tFivEE9t7CsQcir3FTCr6zYji53YS9pm3AzyA=",
         "owner": "zhaofengli",
         "repo": "nix-homebrew",
-        "rev": "c11cccfdd36dd69b5323d70d354b2853379c2426",
+        "rev": "b279e781fbfede43b2b20e7278cf3c5312ca3301",
         "type": "github"
       },
       "original": {
@@ -112,11 +112,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1793225069,
-        "narHash": "sha256-sx1f99WGrDfJ83KKuQrqGPmot0rnDgmpLJDzpU2oHQQ=",
+        "lastModified": 1796020869,
+        "narHash": "sha256-jUnXp3BS27F5TjsJ9xoY1wd+FWLFX8XU2AI+4c2gSBo=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "e62746b0b472753ef019baceab6f1e2e52014980",
+        "rev": "7687e73ff4391c39d61e37f5628756e47bfb0cdf",
         "type": "github"
       },
       "original": {
@@ -145,11 +145,11 @@
     "planetscale-tap": {
       "flake": false,
       "locked": {
-        "lastModified": 1792597466,
-        "narHash": "sha256-evRkvurefnFYrOzUc9UbhwqLlq+4ycUHnzXqhXWJ8lI=",
+        "lastModified": 1796066272,
+        "narHash": "sha256-MhCudJi4w6336u1Af56ywsxX8Zb6tSew2EqRBVC3dsk=",
         "owner": "planetscale",
         "repo": "homebrew-tap",
-        "rev": "9229c6dd16214ad19bd019255c552d3a18436776",
+        "rev": "71a43e52e43054cd40dcc06140bf3f664580b9b1",
         "type": "github"
       },
       "original": {
