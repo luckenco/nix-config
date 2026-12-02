@@ -1,22 +1,8 @@
-{ inputs, pkgs, ... }:
+{ pkgs, ... }:
 {
   nixpkgs.overlays = [
     (final: prev: {
       bun = final.callPackage ../../pkgs/bun-latest.nix { bun = prev.bun; };
-      # sqlx-cli 0.9.0 links SQLite but nixpkgs omits the library.
-      sqlx-cli = prev.sqlx-cli.overrideAttrs (old: {
-        buildInputs = (old.buildInputs or [ ]) ++ [ final.sqlite ];
-      });
-      # Stop overriding automatically once nixpkgs has the security release.
-      nodejs-security =
-        if prev.lib.versionOlder prev.nodejs_24.version "24.22.1" then
-          prev.nodejs_24.override {
-            nodejs-slim = final.callPackage ../../pkgs/nodejs-24-security.nix {
-              nodejs-slim = prev.nodejs-slim_24;
-            };
-          }
-        else
-          prev.nodejs_24;
     })
   ];
 
@@ -63,7 +49,7 @@
     tealdeer
 
     # Languages & runtimes
-    nodejs-security
+    nodejs_24
     bun
     uv
     rustup
@@ -92,7 +78,7 @@
 
     # CLIs
     awscli2
-    inputs.nixpkgs-azure-cli.legacyPackages.${pkgs.stdenv.hostPlatform.system}.azure-cli
+    azure-cli
     cloudflared
     livekit-cli
   ];
