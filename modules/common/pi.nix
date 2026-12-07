@@ -68,7 +68,7 @@ in
             ${pkgs.coreutils}/bin/mv -f "$tmp" "$target"
 
             ${pkgs.coreutils}/bin/install -m 0644 "${managedPiMcp}" "${config.home.homeDirectory}/.pi/agent/mcp.json"
-            install -Dm 0644 "${piAgentsMd}" "${config.home.homeDirectory}/.pi/agent/AGENTS.md"
+            ${pkgs.coreutils}/bin/install -Dm 0644 "${piAgentsMd}" "${config.home.homeDirectory}/.pi/agent/AGENTS.md"
           )
         '';
       }
