@@ -6,11 +6,11 @@
 
 stdenvNoCC.mkDerivation (final: {
   pname = "tsrs";
-  version = "0.20.1-ts7.1.0-beta";
+  version = "7.1.0-rc.1";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/@tsrs/darwin-arm64/-/darwin-arm64-${final.version}.tgz";
-    hash = "sha256-wJJhTCkAsQnGbYD6Kq2j042tLaL5JACwWOOSjK9QB+0=";
+    hash = "sha256-9A8QoUdhVfQDuj+cMSXoWydugxwWOcpfc7vCBB3Gj8E=";
   };
 
   dontConfigure = true;
