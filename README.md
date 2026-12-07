@@ -155,7 +155,6 @@ available for rollback. Determinate can reclaim their unreferenced dependencies 
 - Shell and terminal tooling
 - Git and Jujutsu
 - Editors and language tooling
-- Zellij
 - Shared packages
 - Theme and user configuration
 

@@ -14,7 +14,6 @@
           uiTheme = "Adaptive.sublime-theme";
         };
         zed = "Gruvbox Dark";
-        zellij = "gruvbox-dark";
       };
 
       font = {
