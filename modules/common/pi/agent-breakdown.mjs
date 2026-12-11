@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
-import { createReadStream, existsSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createReadStream, existsSync, readdirSync, readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +10,9 @@ import zlib from "node:zlib";
 
 const HOME = os.homedir();
 const TRACES_ROOT = path.join(HOME, "traces");
+const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, ".cache"), "agent-breakdown");
+const CODEX_CACHE_FILE = path.join(CACHE_DIR, "codex-usage-v1.json");
+
 const HARNESS_ORDER = ["pi", "codex", "antigravity", "claude", "omp", "opencode"];
 const FILTER_MODES = ["all", ...HARNESS_ORDER];
 const GROUP_MODES = ["harness", "model"];
@@ -25,14 +28,13 @@ const EMPTY_CELL = { r: 30, g: 36, b: 46 };
 const LABEL_RGB = { r: 139, g: 148, b: 158 };
 const OTHER_RGB = { r: 145, g: 152, b: 161 };
 
-// Fixed per-harness colors so harness mode stays visually consistent across time windows.
 const HARNESS_COLORS = new Map([
-  ["pi", { r: 64, g: 196, b: 99 }], // green
-  ["codex", { r: 47, g: 129, b: 247 }], // blue
-  ["antigravity", { r: 163, g: 113, b: 247 }], // purple
-  ["claude", { r: 255, g: 159, b: 10 }], // orange
-  ["omp", { r: 244, g: 67, b: 54 }], // red
-  ["opencode", { r: 56, g: 189, b: 248 }], // cyan
+  ["pi", { r: 64, g: 196, b: 99 }],
+  ["codex", { r: 47, g: 129, b: 247 }],
+  ["antigravity", { r: 163, g: 113, b: 247 }],
+  ["claude", { r: 255, g: 159, b: 10 }],
+  ["omp", { r: 244, g: 67, b: 54 }],
+  ["opencode", { r: 56, g: 189, b: 248 }],
 ]);
 
 const PALETTE = [
@@ -43,6 +45,123 @@ const PALETTE = [
   { r: 244, g: 67, b: 54 },
   { r: 56, g: 189, b: 248 },
 ];
+
+// Built-in fallback API pricing ($ per 1M tokens), overlaid at startup with @earendil-works/pi-ai catalog JSONs.
+const FALLBACK_PRICING = {
+  "gpt-6.2-astra": {
+    input: 8,
+    output: 40,
+    cacheRead: 0.4,
+    cacheWrite: 10,
+    tiers: [{ inputTokensAbove: 272000, input: 16, output: 60, cacheRead: 0.8, cacheWrite: 20 }],
+  },
+  "gpt-6.2-sol": {
+    input: 2,
+    output: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    tiers: [{ inputTokensAbove: 272000, input: 4, output: 15, cacheRead: 0.2, cacheWrite: 5 }],
+  },
+  "gpt-6.1-sol": {
+    input: 2,
+    output: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    tiers: [{ inputTokensAbove: 272000, input: 4, output: 15, cacheRead: 0.2, cacheWrite: 5 }],
+  },
+  "gpt-6.1-terra": {
+    input: 1,
+    output: 5,
+    cacheRead: 0.05,
+    cacheWrite: 1.25,
+    tiers: [{ inputTokensAbove: 272000, input: 2, output: 7.5, cacheRead: 0.1, cacheWrite: 2.5 }],
+  },
+  "gpt-6-astra": {
+    input: 10,
+    output: 50,
+    cacheRead: 1,
+    cacheWrite: 12.5,
+    tiers: [{ inputTokensAbove: 272000, input: 20, output: 75, cacheRead: 2, cacheWrite: 25 }],
+  },
+  "gpt-6-sol": {
+    input: 2,
+    output: 10,
+    cacheRead: 0.2,
+    cacheWrite: 2.5,
+    tiers: [{ inputTokensAbove: 272000, input: 4, output: 15, cacheRead: 0.4, cacheWrite: 5 }],
+  },
+  "gpt-6-luna": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+  "gpt-5.6-sol": {
+    input: 4,
+    output: 20,
+    cacheRead: 0.4,
+    cacheWrite: 5,
+    tiers: [{ inputTokensAbove: 272000, input: 8, output: 30, cacheRead: 0.8, cacheWrite: 10 }],
+  },
+  "gpt-5.6-terra": {
+    input: 2,
+    output: 12,
+    cacheRead: 0.2,
+    cacheWrite: 2.5,
+    tiers: [{ inputTokensAbove: 272000, input: 4, output: 18, cacheRead: 0.4, cacheWrite: 5 }],
+  },
+  "gpt-5.6-luna": { input: 0.2, output: 1.2, cacheRead: 0.02, cacheWrite: 0.25 },
+  "gpt-5.6-cyber": { input: 12.5, output: 75, cacheRead: 1.25, cacheWrite: 15.625 },
+  "gpt-5.5": {
+    input: 5,
+    output: 30,
+    cacheRead: 0.5,
+    cacheWrite: 0,
+    tiers: [{ inputTokensAbove: 272000, input: 10, output: 45, cacheRead: 1, cacheWrite: 0 }],
+  },
+  "gpt-5.4": {
+    input: 2.5,
+    output: 15,
+    cacheRead: 0.25,
+    cacheWrite: 0,
+    tiers: [{ inputTokensAbove: 272000, input: 5, output: 22.5, cacheRead: 0.5, cacheWrite: 0 }],
+  },
+  "gpt-5.4-mini": { input: 0.75, output: 4.5, cacheRead: 0.075, cacheWrite: 0 },
+  "gpt-5.3-codex": { input: 1.75, output: 14, cacheRead: 0.175, cacheWrite: 0 },
+  "codex-auto-review": { input: 1.75, output: 14, cacheRead: 0.175, cacheWrite: 0 },
+  "gpt-5.2": { input: 1.75, output: 14, cacheRead: 0.175, cacheWrite: 0 },
+  "gpt-5.1": { input: 1.25, output: 10, cacheRead: 0.125, cacheWrite: 0 },
+  "gpt-5": { input: 1.25, output: 10, cacheRead: 0.125, cacheWrite: 0 },
+  "gpt-5-mini": { input: 0.25, output: 2, cacheRead: 0.025, cacheWrite: 0 },
+  o3: { input: 2, output: 8, cacheRead: 0.5, cacheWrite: 0 },
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-opus-4-7": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-opus-4-6": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-opus-4-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+  "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
+  "claude-fable-5": { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-sonnet-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+  "claude-sonnet-4-6": { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
+  "claude-sonnet-4-5": { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
+  "claude-haiku-5-5": {
+    input: 0.1,
+    output: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: 0.125,
+    tiers: [{ inputTokensAbove: 100000, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 }],
+  },
+  "claude-haiku-4-5": { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
+  "gemini-4-argon": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+  "gemini-4-carbon": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+  "gemini-4-neon": { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
+  "gemini-4-hydrogen": { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+  "gemini-pro-orchestrator": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+  "gemini-pro-orchestrator-argon": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 },
+  "gemini-pro-orchestrator-neon": { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
+  "gemini-3.5-flash": { input: 1.5, output: 9, cacheRead: 0.15, cacheWrite: 0 },
+  "gemini-3.1-pro-preview": { input: 2, output: 12, cacheRead: 0.2, cacheWrite: 0 },
+  "gemini-2.5-pro": { input: 0.75, output: 3.75, cacheRead: 0.075, cacheWrite: 0 },
+  "gemini-2.5-flash": { input: 0.3, output: 2.5, cacheRead: 0.03, cacheWrite: 0 },
+};
 
 const GLYPHS = {
   A: [0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11],
@@ -70,6 +189,123 @@ const GLYPHS = {
 
 function isRecord(x) {
   return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+function loadPricingCatalog() {
+  const map = new Map(Object.entries(FALLBACK_PRICING));
+  const dataDirs = [
+    path.join(
+      process.env.XDG_DATA_HOME || path.join(HOME, ".local", "share"),
+      "bun",
+      "install",
+      "global",
+      "node_modules",
+      "@earendil-works",
+      "pi-ai",
+      "dist",
+      "providers",
+      "data",
+    ),
+  ];
+
+  for (const dir of dataDirs) {
+    if (!existsSync(dir)) continue;
+    let files;
+    try {
+      files = readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const file of files) {
+      if (!file.endsWith(".json")) continue;
+      let parsed;
+      try {
+        parsed = JSON.parse(readFileSync(path.join(dir, file), "utf8"));
+      } catch {
+        continue;
+      }
+      if (!isRecord(parsed)) continue;
+      for (const group of Object.values(parsed)) {
+        if (!isRecord(group)) continue;
+        for (const entry of Object.values(group)) {
+          if (!isRecord(entry) || typeof entry.id !== "string" || !isRecord(entry.cost)) continue;
+          const c = entry.cost;
+          const inp = typeof c.input === "number" ? c.input : 0;
+          const out = typeof c.output === "number" ? c.output : 0;
+          // Skip $0 subscription-wrapper entries (like google-ai-ultra) so underlying API prices win.
+          if (inp <= 0 && out <= 0) continue;
+          const rate = {
+            input: inp,
+            output: out,
+            cacheRead: typeof c.cacheRead === "number" ? c.cacheRead : 0,
+            cacheWrite: typeof c.cacheWrite === "number" ? c.cacheWrite : 0,
+            tiers: Array.isArray(c.tiers) ? c.tiers : undefined,
+          };
+          const id = entry.id.toLowerCase();
+          if (!map.has(id)) map.set(id, rate);
+          const slashIdx = id.lastIndexOf("/");
+          if (slashIdx !== -1) {
+            const bare = id.slice(slashIdx + 1);
+            if (!map.has(bare)) map.set(bare, rate);
+          }
+        }
+      }
+    }
+  }
+
+  return map;
+}
+
+const PRICING_CATALOG = loadPricingCatalog();
+const PRICING_CACHE = new Map();
+
+function lookupModelPricing(modelKey) {
+  if (!modelKey) return null;
+  if (PRICING_CACHE.has(modelKey)) return PRICING_CACHE.get(modelKey);
+
+  const lower = modelKey.toLowerCase().replace(/^~/, "");
+  const segments = lower.split("/");
+  const candidates = [lower];
+  if (segments.length >= 2) candidates.push(segments.slice(1).join("/"));
+  if (segments.length >= 1) candidates.push(segments[segments.length - 1]);
+
+  let found = null;
+  for (const raw of candidates) {
+    if (PRICING_CATALOG.has(raw)) {
+      found = PRICING_CATALOG.get(raw);
+      break;
+    }
+    const stripped = raw
+      .replace(/-(?:tiered-)?(?:minimal|low|medium|high|xhigh|max)$/, "")
+      .replace(/-\d{8}$/, "")
+      .replace(/-latest$/, "");
+    if (PRICING_CATALOG.has(stripped)) {
+      found = PRICING_CATALOG.get(stripped);
+      break;
+    }
+  }
+
+  PRICING_CACHE.set(modelKey, found);
+  return found;
+}
+
+function estimateApiCost(modelKey, uncachedInput, cacheRead, cacheWrite, output, allowTiers = true) {
+  const rate = lookupModelPricing(modelKey);
+  if (!rate) return 0;
+  let active = rate;
+  if (allowTiers && Array.isArray(rate.tiers)) {
+    const promptTotal = uncachedInput + cacheRead + cacheWrite;
+    for (const tier of rate.tiers) {
+      if (isRecord(tier) && typeof tier.inputTokensAbove === "number" && promptTotal > tier.inputTokensAbove) {
+        active = tier;
+      }
+    }
+  }
+  const inRate = typeof active.input === "number" ? active.input : rate.input;
+  const outRate = typeof active.output === "number" ? active.output : rate.output;
+  const crRate = typeof active.cacheRead === "number" ? active.cacheRead : rate.cacheRead;
+  const cwRate = typeof active.cacheWrite === "number" ? active.cacheWrite : rate.cacheWrite;
+  return (uncachedInput * inRate + cacheRead * crRate + cacheWrite * cwRate + output * outRate) / 1_000_000;
 }
 
 function clamp01(x) {
@@ -353,10 +589,24 @@ function extractPiEntryDate(obj, fallback) {
   return fallback;
 }
 
-function extractPiCost(usage) {
+function extractPiCost(usage, modelKey) {
   if (!usage) return 0;
   const costObj = isRecord(usage.cost) ? usage.cost : null;
-  return firstNumber(usage.cost, costObj?.total);
+  const recorded = firstNumber(usage.cost, costObj?.total);
+  if (recorded > 0) return recorded;
+
+  const inp = firstNumber(usage.input, usage.promptTokens, usage.prompt_tokens, usage.inputTokens, usage.input_tokens);
+  const out = firstNumber(
+    usage.output,
+    usage.completionTokens,
+    usage.completion_tokens,
+    usage.outputTokens,
+    usage.output_tokens,
+  );
+  const cr = firstNumber(usage.cacheRead);
+  const cw = firstNumber(usage.cacheWrite);
+  if (inp + out + cr + cw <= 0) return 0;
+  return estimateApiCost(modelKey, inp, cr, cw, out, true);
 }
 
 function extractPiTokens(usage) {
@@ -410,7 +660,7 @@ async function parsePiFamilyHarness(harness, roots, startCutoffLocal) {
         const mk = modelKeyFromParts(provider, model ?? modelId) ?? fallbackModel ?? currentModel ?? `${harness}/unknown`;
         modelsUsed.add(mk);
         const slot = getOrCreateDaySlot(activityByDay, extractPiEntryDate(obj, fallbackDate ?? startedAt));
-        addSlotMetrics(slot, mk, 0, extractPiTokens(usage), extractPiCost(usage));
+        addSlotMetrics(slot, mk, 0, extractPiTokens(usage), extractPiCost(usage, mk));
       };
 
       const recordMessage = (obj, fallbackModel, includeUsage, fallbackDate) => {
@@ -428,7 +678,7 @@ async function parsePiFamilyHarness(harness, roots, startCutoffLocal) {
           mk,
           1,
           includeUsage ? extractPiTokens(usage) : 0,
-          includeUsage ? extractPiCost(usage) : 0,
+          includeUsage ? extractPiCost(usage, mk) : 0,
         );
       };
 
@@ -478,16 +728,16 @@ async function parsePiFamilyHarness(harness, roots, startCutoffLocal) {
             recordMessage(cm, mk, true, fallbackDate);
             const u = extractPiProviderModelUsage(cm).usage;
             detailedTok += extractPiTokens(u);
-            detailedCost += extractPiCost(u);
+            detailedCost += extractPiCost(u, mk);
           }
           for (const cu of childUsage) {
             recordUsage(cu, mk, fallbackDate);
             const u = extractPiProviderModelUsage(cu).usage;
             detailedTok += extractPiTokens(u);
-            detailedCost += extractPiCost(u);
+            detailedCost += extractPiCost(u, mk);
           }
           const missTok = Math.max(0, extractPiTokens(usage) - detailedTok);
-          const missCost = Math.max(0, extractPiCost(usage) - detailedCost);
+          const missCost = Math.max(0, extractPiCost(usage, mk) - detailedCost);
           if (missTok > 0 || missCost > 1e-12) {
             modelsUsed.add(mk);
             const slot = getOrCreateDaySlot(activityByDay, extractPiEntryDate(child, fallbackDate ?? startedAt));
@@ -499,7 +749,7 @@ async function parsePiFamilyHarness(harness, roots, startCutoffLocal) {
 
         const aggUsage = extractPiProviderModelUsage(obj).usage;
         const missTok = Math.max(0, extractPiTokens(aggUsage) - childTokens);
-        const missCost = Math.max(0, extractPiCost(aggUsage) - childCost);
+        const missCost = Math.max(0, extractPiCost(aggUsage, currentModel) - childCost);
         if (missTok > 0 || missCost > 1e-12) {
           modelsUsed.add("subagent/unknown");
           const slot = getOrCreateDaySlot(activityByDay, extractPiEntryDate(obj, startedAt));
@@ -520,7 +770,168 @@ async function parsePiFamilyHarness(harness, roots, startCutoffLocal) {
   return sessions;
 }
 
-// --- 3. Codex parser (state_5.sqlite + history.jsonl) ---
+// --- 3. Codex parser (state_5.sqlite + cached rollout token splits + history.jsonl) ---
+
+function resolveCodexRolloutFile(rolloutPath) {
+  if (typeof rolloutPath !== "string" || !rolloutPath) return null;
+  if (existsSync(rolloutPath)) return rolloutPath;
+  if (existsSync(`${rolloutPath}.zst`)) return `${rolloutPath}.zst`;
+  const base = path.basename(rolloutPath);
+  const traceZst = path.join(TRACES_ROOT, "codex", "sessions", `${base}.zst`);
+  if (existsSync(traceZst)) return traceZst;
+  return null;
+}
+
+function scanZstdBatchTokenSplits(files) {
+  return new Promise((resolve) => {
+    const out = new Map();
+    if (files.length === 0) {
+      resolve(out);
+      return;
+    }
+    const child = spawn(ZSTD_BIN, ["-dc", ...files], { stdio: ["ignore", "pipe", "ignore"] });
+    const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
+    let currentId = null;
+
+    rl.on("line", (line) => {
+      if (line.includes('"session_meta"')) {
+        try {
+          const d = JSON.parse(line);
+          if (d?.type === "session_meta" && typeof d.payload?.id === "string") {
+            currentId = d.payload.id;
+          }
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      if (!currentId || !line.includes('"total_token_usage"')) return;
+      try {
+        const d = JSON.parse(line);
+        const tc = d?.payload?.info?.total_token_usage;
+        if (isRecord(tc) && typeof tc.total_tokens === "number" && tc.total_tokens > 0) {
+          const cached = firstNumber(tc.cached_input_tokens);
+          const cw = firstNumber(tc.cache_write_input_tokens);
+          const uncached = Math.max(0, firstNumber(tc.input_tokens) - cached - cw);
+          const output = firstNumber(tc.output_tokens);
+          out.set(currentId, [tc.total_tokens, uncached, cached, cw, output]);
+        }
+      } catch {
+        // ignore
+      }
+    });
+
+    const finish = () => {
+      rl.close();
+      resolve(out);
+    };
+    child.on("close", finish);
+    child.on("error", finish);
+  });
+}
+
+async function scanPlainCodexTokenSplit(id, filePath) {
+  let latest = null;
+  for await (const d of readJsonlObjects(filePath)) {
+    const tc = d?.payload?.info?.total_token_usage;
+    if (isRecord(tc) && typeof tc.total_tokens === "number" && tc.total_tokens > 0) {
+      const cached = firstNumber(tc.cached_input_tokens);
+      const cw = firstNumber(tc.cache_write_input_tokens);
+      const uncached = Math.max(0, firstNumber(tc.input_tokens) - cached - cw);
+      const output = firstNumber(tc.output_tokens);
+      latest = [tc.total_tokens, uncached, cached, cw, output];
+    }
+  }
+  return [id, latest];
+}
+
+async function loadCodexTokenSplits(threadsById) {
+  let cached = {};
+  try {
+    if (existsSync(CODEX_CACHE_FILE)) {
+      const parsed = JSON.parse(await fs.readFile(CODEX_CACHE_FILE, "utf8"));
+      if (isRecord(parsed)) cached = parsed;
+    }
+  } catch {
+    cached = {};
+  }
+
+  const zstMissing = [];
+  const zstIds = [];
+  const plainMissing = [];
+  for (const [id, thread] of threadsById) {
+    if (thread.tokensUsed <= 0) continue;
+    const hit = cached[id];
+    if (Array.isArray(hit) && hit.length === 5 && hit[0] >= thread.tokensUsed) continue;
+    const filePath = resolveCodexRolloutFile(thread.rolloutPath);
+    if (!filePath) continue;
+    if (filePath.endsWith(".zst")) {
+      zstMissing.push(filePath);
+      zstIds.push(id);
+    } else {
+      plainMissing.push([id, filePath]);
+    }
+  }
+
+  let dirty = false;
+  if (zstMissing.length > 0) {
+    const workers = Math.min(8, zstMissing.length);
+    const chunkSize = Math.ceil(zstMissing.length / workers);
+    const batches = [];
+    for (let i = 0; i < zstMissing.length; i += chunkSize) {
+      batches.push(scanZstdBatchTokenSplits(zstMissing.slice(i, i + chunkSize)));
+    }
+    for (const batchMap of await Promise.all(batches)) {
+      for (const [id, tuple] of batchMap) {
+        const expected = threadsById.get(id)?.tokensUsed ?? tuple[0];
+        cached[id] = [Math.max(expected, tuple[0]), tuple[1], tuple[2], tuple[3], tuple[4]];
+        dirty = true;
+      }
+    }
+    for (const id of zstIds) {
+      const expected = threadsById.get(id)?.tokensUsed ?? 0;
+      const hit = cached[id];
+      if (!Array.isArray(hit) || hit[0] < expected) {
+        cached[id] = [expected, -1, 0, 0, 0];
+        dirty = true;
+      }
+    }
+  }
+
+  if (plainMissing.length > 0) {
+    for (const [id, filePath] of plainMissing) {
+      const [, tuple] = await scanPlainCodexTokenSplit(id, filePath);
+      if (tuple) {
+        const expected = threadsById.get(id)?.tokensUsed ?? tuple[0];
+        cached[id] = [Math.max(expected, tuple[0]), tuple[1], tuple[2], tuple[3], tuple[4]];
+        dirty = true;
+      }
+    }
+  }
+
+  if (dirty) {
+    try {
+      await fs.mkdir(CACHE_DIR, { recursive: true });
+      await fs.writeFile(CODEX_CACHE_FILE, JSON.stringify(cached));
+    } catch {
+      // Cache writes are best-effort (e.g. inside read-only sandboxes).
+    }
+  }
+
+  return cached;
+}
+
+function estimateCodexThreadCost(thread, splitTuple) {
+  if (thread.tokensUsed <= 0) return 0;
+  if (Array.isArray(splitTuple) && splitTuple.length === 5 && splitTuple[1] >= 0) {
+    return estimateApiCost(thread.modelKey, splitTuple[1], splitTuple[2], splitTuple[3], splitTuple[4], false);
+  }
+  // Fallback when rollout file has no token_count event: single-turn vs cached multi-turn empirical split.
+  if (thread.tokensUsed <= 35000) {
+    return estimateApiCost(thread.modelKey, thread.tokensUsed * 0.8, thread.tokensUsed * 0.19, 0, thread.tokensUsed * 0.01, false);
+  }
+  return estimateApiCost(thread.modelKey, thread.tokensUsed * 0.06, thread.tokensUsed * 0.937, 0, thread.tokensUsed * 0.003, false);
+}
 
 async function parseCodexHarness(startCutoffLocal) {
   const threadsById = new Map();
@@ -535,7 +946,9 @@ async function parseCodexHarness(startCutoffLocal) {
     try {
       db = new DatabaseSync(dbPath, { readOnly: true });
       const rows = db
-        .prepare("SELECT id, created_at, created_at_ms, updated_at, model_provider, model, tokens_used FROM threads")
+        .prepare(
+          "SELECT id, rollout_path, created_at, created_at_ms, updated_at, model_provider, model, tokens_used FROM threads",
+        )
         .all();
       for (const row of rows) {
         if (typeof row.id !== "string") continue;
@@ -551,7 +964,13 @@ async function parseCodexHarness(startCutoffLocal) {
         const mk = modelKeyFromParts(row.model_provider || "openai", row.model || "codex") ?? "openai/codex";
         const prev = threadsById.get(row.id);
         if (!prev || tokensUsed >= prev.tokensUsed) {
-          threadsById.set(row.id, { createdMs, updatedMs, tokensUsed, modelKey: mk });
+          threadsById.set(row.id, {
+            createdMs,
+            updatedMs,
+            tokensUsed,
+            modelKey: mk,
+            rolloutPath: typeof row.rollout_path === "string" ? row.rollout_path : "",
+          });
         }
       }
     } catch {
@@ -590,12 +1009,19 @@ async function parseCodexHarness(startCutoffLocal) {
     }
   }
 
-  const sessions = [];
+  const activeThreads = new Map();
   for (const [id, thread] of threadsById) {
-    const startDate = new Date(thread.createdMs);
     const endDate = new Date(Math.max(thread.createdMs, thread.updatedMs));
     if (localMidnight(endDate) < startCutoffLocal && !promptsBySession.has(id)) continue;
+    activeThreads.set(id, thread);
+  }
 
+  const codexSplits = await loadCodexTokenSplits(activeThreads);
+
+  const sessions = [];
+  for (const [id, thread] of activeThreads) {
+    const startDate = new Date(thread.createdMs);
+    const threadCost = estimateCodexThreadCost(thread, codexSplits[id]);
     const activityByDay = createDayActivityMap();
     const modelsUsed = new Set([thread.modelKey]);
     const promptTimes = promptsBySession.get(id);
@@ -610,14 +1036,13 @@ async function parseCodexHarness(startCutoffLocal) {
       const totalPrompts = promptTimes.length;
       for (const { date, count } of perDayCounts.values()) {
         const slot = getOrCreateDaySlot(activityByDay, date);
-        const shareTokens = Math.round((thread.tokensUsed * count) / totalPrompts);
-        // Count 2 messages per prompt turn (user + assistant) to match conversational harnesses.
-        addSlotMetrics(slot, thread.modelKey, count * 2, shareTokens, 0);
+        const frac = count / totalPrompts;
+        addSlotMetrics(slot, thread.modelKey, count * 2, Math.round(thread.tokensUsed * frac), threadCost * frac);
       }
     } else {
       const slot = getOrCreateDaySlot(activityByDay, startDate);
       const msgCount = thread.tokensUsed > 0 ? 2 : 0;
-      addSlotMetrics(slot, thread.modelKey, msgCount, thread.tokensUsed, 0);
+      addSlotMetrics(slot, thread.modelKey, msgCount, thread.tokensUsed, threadCost);
     }
 
     sessions.push({
@@ -696,13 +1121,14 @@ async function parseAntigravityHarness(startCutoffLocal) {
       const rawModel = typeof obj.model === "string" && obj.model.trim() ? `antigravity/${obj.model.trim()}` : null;
       if (rawModel) lastModel = rawModel;
 
+      // In Antigravity transcript_full.jsonl, input_tokens is uncached input and cache_read_tokens is cached prefix.
       const inTok = typeof obj.input_tokens === "number" ? obj.input_tokens : 0;
       const cacheTok = typeof obj.cache_read_tokens === "number" ? obj.cache_read_tokens : 0;
       const outTok = typeof obj.output_tokens === "number" ? obj.output_tokens : 0;
       const tok = inTok + cacheTok + outTok;
       const isMsg = obj.type === "USER_INPUT" || obj.type === "PLANNER_RESPONSE" || tok > 0;
       if (!isMsg) continue;
-      rawTurns.push({ date: d, model: rawModel, tok });
+      rawTurns.push({ date: d, model: rawModel, inTok, cacheTok, outTok, tok });
     }
 
     if (!startedAt || rawTurns.length === 0) continue;
@@ -713,8 +1139,9 @@ async function parseAntigravityHarness(startCutoffLocal) {
     for (const turn of rawTurns) {
       const mk = turn.model ?? fallbackModel;
       modelsUsed.add(mk);
+      const cost = turn.tok > 0 ? estimateApiCost(mk, turn.inTok, turn.cacheTok, 0, turn.outTok, true) : 0;
       const slot = getOrCreateDaySlot(activityByDay, turn.date ?? startedAt);
-      addSlotMetrics(slot, mk, 1, turn.tok, 0);
+      addSlotMetrics(slot, mk, 1, turn.tok, cost);
     }
 
     sessions.push({
@@ -758,8 +1185,6 @@ async function parseClaudeHarness(startCutoffLocal) {
 
       let startedAt = null;
       let firstModel = null;
-      // Claude logs one line per content block for the same message.id with identical turn usage;
-      // keep only the latest snapshot per message.id.
       const assistantById = new Map();
       const userDates = [];
 
@@ -785,13 +1210,14 @@ async function parseClaudeHarness(startCutoffLocal) {
         if (!firstModel) firstModel = mk;
 
         const u = msg.usage;
-        const tok =
-          firstNumber(u.input_tokens) +
-          firstNumber(u.cache_creation_input_tokens) +
-          firstNumber(u.cache_read_input_tokens) +
-          firstNumber(u.output_tokens);
+        const inTok = firstNumber(u.input_tokens);
+        const cwTok = firstNumber(u.cache_creation_input_tokens);
+        const crTok = firstNumber(u.cache_read_input_tokens);
+        const outTok = firstNumber(u.output_tokens);
+        const tok = inTok + cwTok + crTok + outTok;
+        const cost = estimateApiCost(mk, inTok, crTok, cwTok, outTok, true);
         const msgId = typeof msg.id === "string" ? msg.id : `${stem}:${assistantById.size}`;
-        assistantById.set(msgId, { date: validDate, modelKey: mk, tokens: tok });
+        assistantById.set(msgId, { date: validDate, modelKey: mk, tokens: tok, cost });
       }
 
       if (!startedAt || (assistantById.size === 0 && userDates.length === 0)) continue;
@@ -804,7 +1230,7 @@ async function parseClaudeHarness(startCutoffLocal) {
         seenAssistantIds.add(msgId);
         modelsUsed.add(entry.modelKey);
         const slot = getOrCreateDaySlot(activityByDay, entry.date ?? startedAt);
-        addSlotMetrics(slot, entry.modelKey, 1, entry.tokens, 0);
+        addSlotMetrics(slot, entry.modelKey, 1, entry.tokens, entry.cost);
       }
 
       for (const uDate of userDates) {
@@ -873,17 +1299,22 @@ function parseOpenCodeHarness(startCutoffLocal) {
         session.modelsUsed.add(mk);
 
         let tok = 0;
+        let inTok = 0;
+        let crTok = 0;
+        let cwTok = 0;
+        let outTok = 0;
         if (isRecord(data.tokens)) {
           const cache = isRecord(data.tokens.cache) ? data.tokens.cache : null;
-          tok =
-            firstNumber(data.tokens.total) ||
-            firstNumber(data.tokens.input) +
-              firstNumber(data.tokens.output) +
-              firstNumber(data.tokens.reasoning) +
-              firstNumber(cache?.read) +
-              firstNumber(cache?.write);
+          inTok = firstNumber(data.tokens.input);
+          outTok = firstNumber(data.tokens.output) + firstNumber(data.tokens.reasoning);
+          crTok = firstNumber(cache?.read);
+          cwTok = firstNumber(cache?.write);
+          tok = firstNumber(data.tokens.total) || inTok + outTok + crTok + cwTok;
         }
-        const cost = firstNumber(data.cost);
+        let cost = firstNumber(data.cost);
+        if (cost <= 0 && tok > 0) {
+          cost = estimateApiCost(mk, inTok, crTok, cwTok, outTok, true);
+        }
         const slot = getOrCreateDaySlot(session.activityByDay, msgDate ?? session.startedAt);
         addSlotMetrics(slot, mk, 1, tok, cost);
       }
@@ -1564,11 +1995,11 @@ function renderSummaryAndTable(range, days, requestedMode, harnessFilter, groupM
   if (interactive) {
     lines.push(dim("1-4/arrows: range | tab/m: metric | g: group (harness/model) | f: filter harness | q: quit"));
   }
-  const costNote = range.totalCost > 0 ? ` | ${bold(formatUsd(range.totalCost))} recorded-eq` : "";
   lines.push(
     `Last ${days} days: ${bold(formatCount(range.totalTokens))} tokens | ` +
       `${bold(formatCount(range.sessions))} sessions | ` +
-      `${bold(formatCount(range.totalMessages))} msgs${costNote}`,
+      `${bold(formatCount(range.totalMessages))} msgs | ` +
+      `${bold(formatUsd(range.totalCost))} api-eq`,
   );
 
   const { map: perGroup, total } = groupMapForKind(range, kind);
@@ -1593,7 +2024,7 @@ function renderSummaryAndTable(range, days, requestedMode, harnessFilter, groupM
   };
 
   lines.push(
-    `  ${padRight(colTitle, keyWidth)}  ${colHeader("sessions", "sess", 7)}  ${colHeader("messages", "msgs", 8)}  ${colHeader("tokens", "tokens", 9)}  ${colHeader("cost", "cost", 10)}  ${padLeft("share", 6)}`,
+    `  ${padRight(colTitle, keyWidth)}  ${colHeader("sessions", "sess", 7)}  ${colHeader("messages", "msgs", 8)}  ${colHeader("tokens", "tokens", 9)}  ${colHeader("cost", "api-eq", 10)}  ${padLeft("share", 6)}`,
   );
   lines.push(
     `  ${"-".repeat(keyWidth)}  ${"-".repeat(7)}  ${"-".repeat(8)}  ${"-".repeat(9)}  ${"-".repeat(10)}  ${"-".repeat(6)}`,
@@ -1607,7 +2038,7 @@ function renderSummaryAndTable(range, days, requestedMode, harnessFilter, groupM
     const msgText = padLeft(formatCount(range.groupMessages.get(r.key) ?? 0), 8);
     const tokText = padLeft(formatCount(range.groupTokens.get(r.key) ?? 0), 9);
     const rawCost = range.groupCost.get(r.key) ?? 0;
-    const costText = rawCost > 0 ? padLeft(formatUsd(rawCost), 10) : dim(padLeft("-", 10));
+    const costText = rawCost > 0 ? padLeft(formatUsd(rawCost), 10) : dim(padLeft("$0.00", 10));
     const shareText = padLeft(total > 0 ? `${Math.round((val / total) * 100)}%` : "0%", 6);
     lines.push(
       `${dot} ${padRight(r.key.slice(0, keyWidth), keyWidth)}  ${sessText}  ${msgText}  ${tokText}  ${costText}  ${shareText}`,
