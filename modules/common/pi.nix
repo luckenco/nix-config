@@ -4,9 +4,6 @@ let
   agentBreakdown = pkgs.writeShellScriptBin "agent-breakdown" ''
     exec ${pkgs.nodejs_24}/bin/node --no-warnings ${./pi/agent-breakdown.mjs} "$@"
   '';
-  piBreakdown = pkgs.writeShellScriptBin "pi-breakdown" ''
-    exec ${pkgs.nodejs_24}/bin/node --no-warnings ${./pi/agent-breakdown.mjs} --harness pi --group model "$@"
-  '';
   json = pkgs.formats.json { };
   managedPiSettings = json.generate "pi-agent-managed-settings.json" {
     defaultTools = [ "+codemode" ];
@@ -47,10 +44,7 @@ let
   };
 in
 {
-  environment.systemPackages = [
-    agentBreakdown
-    piBreakdown
-  ];
+  environment.systemPackages = [ agentBreakdown ];
 
   home-manager.sharedModules = [
     (

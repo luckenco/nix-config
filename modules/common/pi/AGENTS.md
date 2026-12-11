@@ -8,7 +8,7 @@ Pi configuration root at `~/.pi`. `agent/settings.json` managed keys, `agent/mcp
 - `agent/web-search.json` - `pi-web-access` settings (`toolExposure: "deferred"`, `toolActivation: "none"`, so web tools run via `codemode` without per-turn schema bloat) merged non-destructively with any provider credentials.
 - `agent/extensions/codex-fast.ts` - OpenAI ChatGPT OAuth `serviceTier: "priority"` toggle (`/fast`), with runtime state in `agent/extensions/codex-fast.json`.
 - `agent/prompts/` - zero-overhead slash prompt templates (`/implement`, `/handoff`, `/verify-pr`, `/blast-radius`).
-- `agent-breakdown` (and `pi-breakdown` shortcut) - standalone CLIs installed on `PATH` by `pi.nix` that aggregate device-wide token/session usage across Pi, Codex, Antigravity, Claude Code, OMP, and OpenCode (plus `~/traces`) using the Kitty graphics protocol in Rex/Ghostty.
+- `agent-breakdown` - standalone CLI installed on `PATH` by `pi.nix` that aggregates device-wide token/session usage across Pi, Codex, Antigravity, Claude Code, OMP, and OpenCode (plus `~/traces`) using the Kitty graphics protocol in Rex/Ghostty.
 
 ## Skills
 
