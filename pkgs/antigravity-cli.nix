@@ -6,11 +6,11 @@
 
 stdenvNoCC.mkDerivation {
   pname = "antigravity-cli";
-  version = "1.5.25";
+  version = "1.5.30";
 
   src = fetchurl {
-    url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.25-4542227695927296/darwin-arm/cli_mac_arm64.tar.gz";
-    hash = "sha512-4AdCa2ej+/8UvZVMEGHLg5syKVYnMaWkloRIvdz0powNbVXl7W3gu/BJZz4xpP07UFIoSLbgwUKZbteTUsLkCg==";
+    url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/darwin-arm/cli_mac_arm64.tar.gz";
+    hash = "sha512-5vyyxFxz+zhl3X4VxBpC2TwtIBM92ZiZ9042n54lgKQM1CsjHAR5SOLUGu90AICKamS2UAKjIaWuMw9sZMA5xg==";
   };
 
   sourceRoot = ".";
