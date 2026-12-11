@@ -1,36 +1,24 @@
 # PI AGENT CONFIG
 
-Global pi config at `~/.pi`. `settings.json` packages, `mcp.json`, and this file are managed by nix (see `modules/common/pi.nix` in `~/Code/nix-config`) — edit them there, not here.
+Pi configuration root at `~/.pi`. `agent/settings.json` managed keys, `agent/mcp.json`, `agent/web-search.json` tool exposure, `agent/extensions/codex-fast.ts`, `agent/prompts/*.md`, and `~/.pi/AGENTS.md` are managed by Nix (see `modules/common/pi.nix` in `~/Code/nix-config`) - edit them there, not here. Keep this file at `~/.pi/AGENTS.md` rather than `~/.pi/agent/AGENTS.md` so Pi loads it only when working inside `~/.pi` instead of injecting it across all projects.
 
 ## Structure
 
-- `agent/settings.json` — models, theme, packages. Edit directly or via `/settings`.
-- **pinnacle package** (`git:github.com/luckenco/pinnacle`) — personal extensions, skills (github, jj, uv), prompts, themes. Source of truth is the repo at `~/Code/pinnacle`. The clone at `~/.pi/agent/git/github.com/luckenco/pinnacle` is managed by pi; `pi update --extensions` resets/cleans it. Edit the repo, not the clone. `prompts/` is intentionally kept even while empty.
-- `agent/extensions/codex-fast.json` — runtime state written by the codex-fast `/fast` toggle.
+- `agent/settings.json` - models, theme, and npm packages (`pi-web-access`, `@plannotator/pi-extension`), plus `+codemode`.
+- `agent/web-search.json` - `pi-web-access` settings (`toolExposure: "deferred"`, `toolActivation: "none"`, so web tools run via `codemode` without per-turn schema bloat) merged non-destructively with any provider credentials.
+- `agent/extensions/codex-fast.ts` - OpenAI ChatGPT OAuth `serviceTier: "priority"` toggle (`/fast`), with runtime state in `agent/extensions/codex-fast.json`.
+- `agent/prompts/` - zero-overhead slash prompt templates (`/implement`, `/handoff`, `/verify-pr`, `/blast-radius`).
+- `pi-breakdown` - standalone CLI (installed on `PATH` by `pi.nix`) that renders 7/30/90/365d Pi session stats using the Kitty graphics protocol in Rex/Ghostty.
 
-## Skills — two homes
+## Skills
 
-- `~/.agents/skills/` — canonical cross-agent skills (mysql, postgres, and the rest).
-- `~/.pi/agent/skills/` — pi-discovered skills. Most files here are exact copies of `~/.agents/skills` ones; Cloudflare-installed skills (web-perf, sandbox-*, cloudflare-*) also live here and are installer-managed.
-
-When adding or editing a skill: use `~/.agents/skills/` unless an installer owns it. Never copy skills between the two homes — dedupe instead.
+- `~/.agents/skills/` - canonical cross-agent skills directory, natively discovered by Pi, Antigravity, and Codex. Do not duplicate or symlink `~/.agents/skills/*` into `~/.pi/agent/skills/`.
+- Prefer repo-local `.agents/skills/` for framework or project-specific skills, and set `disable-model-invocation: true` on manual-only skills so they pay zero always-on prompt tax.
 
 ## MCP
 
-Servers are configured in `agent/mcp.json` and handled by Pi's built-in MCP support. Manage authentication with `pi mcp login|logout`; OAuth state lives in `agent/mcp-auth.json`.
+Servers (`linear`, `chrome-devtools`) are configured in `agent/mcp.json` using Pi's default `"codemode"` exposure so scripts query them via `api()` without `tool_search` schema dumps. Manage OAuth with `pi mcp login|logout` (`agent/mcp-auth.json`).
 
 ## Runtime state
 
-Never edit or commit: `auth.json`, `models-store.json`, `mcp-auth.json`, `mcp.log*`, `trust.json`, `sessions/`, `.DS_Store`.
-
-## Conventions
-
-- Default provider is `openai-codex`. Startup model and thinking level are saved via `/model` and `/thinking` with Ctrl+S — if `defaultModel` in settings.json disagrees with the model you actually use, press Ctrl+S to fix it.
-- `enabledModels` scopes Ctrl+P cycling; patterns are minimatch on `provider/modelId`.
-- Packages use `git:` shorthand. Unpinned sources track the default branch; pin with `@ref` to freeze.
-
-## Anti-patterns
-
-- Editing the git clone instead of `~/Code/pinnacle`
-- Copying skills between the two skill homes
-- Adding personal extensions under `agent/extensions/` — put them in the pinnacle repo so they're versioned; leave `extensions/` for tool-managed files (codex-fast state)
+Never edit, print, or commit: `auth.json`, `models-store.json`, `mcp-auth.json`, `web-search.json` secrets, `mcp.log*`, `trust.json`, `sessions/`, `.DS_Store`.

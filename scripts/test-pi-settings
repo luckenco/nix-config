@@ -6,18 +6,38 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home"
 unset DRY_RUN
-settings="$HOME/.pi/agent/settings.json"
+agent_dir="$HOME/.pi/agent"
+settings="$agent_dir/settings.json"
+web_search="$agent_dir/web-search.json"
+mcp="$agent_dir/mcp.json"
 
 DRY_RUN=1 "$ACTIVATE_PI"
 [[ ! -e "$HOME" ]]
 "$ACTIVATE_PI"
-jq -e '.packages | length > 0' "$settings"
-[[ -f "$HOME/.pi/agent/mcp.json" && -f "$HOME/.pi/agent/AGENTS.md" ]]
+jq -e '([.packages[].source] | sort) == ["npm:@plannotator/pi-extension", "npm:pi-web-access"]' "$settings"
+jq -e '.toolExposure == "deferred" and .toolActivation == "none" and .tools.sourceCheck.enabled == false' "$web_search"
+jq -e '(.mcpServers.linear | has("exposure") | not) and (.mcpServers."chrome-devtools" | has("exposure") | not)' "$mcp"
+[[ -f "$HOME/.pi/AGENTS.md" && ! -e "$agent_dir/AGENTS.md" ]]
+[[ -f "$agent_dir/extensions/codex-fast.ts" ]]
+[[ -f "$agent_dir/prompts/implement.md" && -f "$agent_dir/prompts/handoff.md" && -f "$agent_dir/prompts/verify-pr.md" && -f "$agent_dir/prompts/blast-radius.md" ]]
+
+# Stale files and local Pinnacle package clone must be removed on activation.
+mkdir -p "$agent_dir/git/github.com/luckenco/pinnacle"
+printf '%s\n' 'stale' >"$agent_dir/AGENTS.md"
+printf '%s\n' 'stale' >"$agent_dir/mcp.json.rea.backup"
+printf '%s\n' 'stale' >"$agent_dir/extensions/notify.ts"
+printf '%s\n' '{}' >"$agent_dir/extensions/subagent.json"
+printf '%s\n' '{"provider":"exa","toolExposure":"direct"}' >"$web_search"
+"$ACTIVATE_PI"
+[[ -f "$HOME/.pi/AGENTS.md" && ! -e "$agent_dir/AGENTS.md" ]]
+[[ ! -e "$agent_dir/mcp.json.rea.backup" && ! -e "$agent_dir/extensions/notify.ts" && ! -e "$agent_dir/extensions/subagent.json" ]]
+[[ ! -e "$agent_dir/git/github.com/luckenco/pinnacle" ]]
+jq -e '.provider == "exa" and .toolExposure == "deferred" and .toolActivation == "none"' "$web_search"
 
 # Preserve user preferences while managed keys win.
-printf '%s\n' '{"theme":"local","packages":[]}' >"$settings"
+printf '%s\n' '{"theme":"local","packages":[{"source":"git:github.com/luckenco/pinnacle"}]}' >"$settings"
 "$ACTIVATE_PI"
-jq -e '.theme == "local" and (.packages | length > 0)' "$settings"
+jq -e '.theme == "local" and ([.packages[].source] | sort) == ["npm:@plannotator/pi-extension", "npm:pi-web-access"]' "$settings"
 
 # Replacement must replace a symlink rather than modify its referent.
 printf '%s\n' '{"theme":"linked","packages":[]}' >"$tmp/original"
@@ -26,9 +46,9 @@ ln -sf "$tmp/original" "$settings"
 "$ACTIVATE_PI"
 [[ ! -L "$settings" ]]
 cmp "$tmp/before" "$tmp/original"
-jq -e '.theme == "linked" and (.packages | length > 0)' "$settings"
+jq -e '.theme == "linked" and (.packages | length == 2)' "$settings"
 
-# Failed parsing must preserve the old file and remove the temporary merge file.
+# Failed parsing must preserve the old file and remove temporary merge files.
 printf '{' >"$settings"
 cp "$settings" "$tmp/before"
 if "$ACTIVATE_PI"; then
@@ -36,7 +56,7 @@ if "$ACTIVATE_PI"; then
   exit 1
 fi
 cmp "$tmp/before" "$settings"
-if compgen -G "$settings.*"; then
+if compgen -G "$settings.*" || compgen -G "$web_search.*"; then
   echo "Activation left temporary settings files" >&2
   exit 1
 fi
