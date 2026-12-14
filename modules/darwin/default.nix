@@ -1,6 +1,7 @@
 {
   imports = [
     ./aerospace.nix
+    ./aranet-monitor.nix
     ./defaults.nix
     ./dock-relaunch.nix
     ./gpg.nix

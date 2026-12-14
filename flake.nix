@@ -22,6 +22,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    aranet-monitor = {
+      url = "github:luckenco/aranet-monitor";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Homebrew management
     brew-src = {
       url = "github:Homebrew/brew";
@@ -61,6 +66,7 @@
         modules = [
           inputs.home-manager.darwinModules.home-manager
           inputs.nix-homebrew.darwinModules.default
+          inputs.aranet-monitor.darwinModules.default
           ./modules/common
           ./modules/darwin
           ./hosts/mbp
