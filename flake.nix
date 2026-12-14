@@ -22,8 +22,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    aranet-monitor = {
-      url = "github:luckenco/aranet-monitor";
+    ppmbar = {
+      url = "github:luckenco/ppmbar";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -66,7 +66,7 @@
         modules = [
           inputs.home-manager.darwinModules.home-manager
           inputs.nix-homebrew.darwinModules.default
-          inputs.aranet-monitor.darwinModules.default
+          inputs.ppmbar.darwinModules.default
           ./modules/common
           ./modules/darwin
           ./hosts/mbp

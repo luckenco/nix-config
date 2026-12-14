@@ -1,5 +1,5 @@
 {
-  services.aranet-monitor = {
+  services.ppmbar = {
     enable = true;
     launchd.enable = true;
   };

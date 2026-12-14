@@ -1,25 +1,5 @@
 {
   "nodes": {
-    "aranet-monitor": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797272013,
-        "narHash": "sha256-LDlnR7EuPni0QoJQi/IUYJ82VYYK441Q1fzH6FPopjM=",
-        "owner": "luckenco",
-        "repo": "aranet-monitor",
-        "rev": "903596df89ab7a94d5017c2aeca4bda76a963644",
-        "type": "github"
-      },
-      "original": {
-        "owner": "luckenco",
-        "repo": "aranet-monitor",
-        "type": "github"
-      }
-    },
     "brew-src": {
       "flake": false,
       "locked": {
@@ -162,9 +142,28 @@
         "type": "github"
       }
     },
+    "ppmbar": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797274856,
+        "narHash": "sha256-ypsfO6oThmgjkNAarofMyoeW+XmVHnMWeD0be8JPupY=",
+        "owner": "luckenco",
+        "repo": "ppmbar",
+        "rev": "da87718577e4edcf64ab9ff680a839f110ae50f0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "luckenco",
+        "repo": "ppmbar",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "aranet-monitor": "aranet-monitor",
         "brew-src": "brew-src",
         "home-manager": "home-manager",
         "homebrew-cask": "homebrew-cask",
@@ -172,7 +171,8 @@
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",
         "nixpkgs": "nixpkgs",
-        "planetscale-tap": "planetscale-tap"
+        "planetscale-tap": "planetscale-tap",
+        "ppmbar": "ppmbar"
       }
     }
   },
